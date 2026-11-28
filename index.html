@@ -122,19 +122,31 @@
         .stack-layer-2 {
             position: absolute;
             inset: 0;
-            transform: rotate(2.2deg) translate(7px, -4px);
+            transform: translateY(10px) scale(0.96);
             z-index: 10;
-            opacity: 1;
-            transition: transform 0.25s ease;
+            opacity: 0.94;
+            will-change: transform, opacity;
+            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
         }
 
         .stack-layer-3 {
             position: absolute;
             inset: 0;
-            transform: rotate(-2.4deg) translate(-7px, 5px);
+            transform: translateY(20px) scale(0.92);
             z-index: 5;
-            opacity: 1;
-            transition: transform 0.25s ease;
+            opacity: 0.85;
+            will-change: transform, opacity;
+            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+        }
+
+        .stack-layer-2.is-promoting {
+            transform: translateY(0px) scale(1) !important;
+            opacity: 1 !important;
+        }
+
+        .stack-layer-3.is-promoting {
+            transform: translateY(10px) scale(0.96) !important;
+            opacity: 0.94 !important;
         }
 
         .active-card-wrapper {
@@ -143,37 +155,37 @@
             width: 100%;
             height: 100%;
             will-change: transform, opacity;
-            transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
         }
 
         .active-card-wrapper.is-dragging {
             transition: none;
         }
 
-        /* Плавний повний виліт картки за межі екрана без застрягання збоку */
+        /* Швидкий плавний виліт картки за межі екрана */
         .active-card-wrapper.swipe-out-right {
             z-index: 25;
             pointer-events: none;
-            transform: translate3d(135vw, 24px, 0) rotate(18deg) scale(0.94) !important;
+            transform: translate3d(130vw, 18px, 0) rotate(16deg) scale(0.95) !important;
             opacity: 0;
-            transition: transform 0.34s cubic-bezier(0.25, 0.85, 0.35, 1), opacity 0.28s ease-out;
+            transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.15s ease-out;
         }
 
         .active-card-wrapper.swipe-out-left {
             z-index: 25;
             pointer-events: none;
-            transform: translate3d(-135vw, 24px, 0) rotate(-18deg) scale(0.94) !important;
+            transform: translate3d(-130vw, 18px, 0) rotate(-16deg) scale(0.95) !important;
             opacity: 0;
-            transition: transform 0.34s cubic-bezier(0.25, 0.85, 0.35, 1), opacity 0.28s ease-out;
+            transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.15s ease-out;
         }
 
         @keyframes cardPopIn {
-            0% { opacity: 0; transform: scale(0.94) translateY(8px); }
+            0% { opacity: 0.94; transform: scale(0.975) translateY(5px); }
             100% { opacity: 1; transform: scale(1) translateY(0); }
         }
 
         .card-enter-anim {
-            animation: cardPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            animation: cardPopIn 0.13s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
 
         @keyframes popDown {
@@ -199,6 +211,16 @@
     </style>
 </head>
 <body class="theme-sepia app-bg min-h-screen w-full flex flex-col select-none">
+
+    <!-- СПЛИВАЮЧЕ ПОВІДОМЛЕННЯ (ЕСЕМЕСКА) -->
+    <div id="topToastBanner" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] pointer-events-none transition-all duration-300 opacity-0 -translate-y-6">
+        <div class="card-bg border shadow-xl rounded-2xl px-4 py-2.5 flex items-center gap-2.5 text-xs sm:text-sm font-bold">
+            <span class="w-6 h-6 rounded-full accent-badge flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-check text-xs"></i>
+            </span>
+            <span id="topToastText">Картку додано</span>
+        </div>
+    </div>
 
     <!-- ПОЧАТКОВИЙ ЕКРАН ДЛЯ НОВОГО КОРИСТУВАЧА (ONBOARDING) -->
     <div id="onboardingScreen" class="fixed inset-0 app-bg z-50 hidden flex-col items-center justify-center p-5 overflow-y-auto">
@@ -490,11 +512,11 @@
                     </div>
                 </div>
 
-                <!-- Стопка з 3 чітких карток -->
+                <!-- Стопка з 3 чітких карток одна під одною -->
                 <div class="flex-1 flex flex-col items-center justify-center w-full my-1">
                     <div class="relative w-full max-w-2xl h-[68vh] min-h-[420px] max-h-[700px]">
-                        <div class="stack-layer-3 stack-bg-3 border rounded-3xl shadow-xs pointer-events-none"></div>
-                        <div class="stack-layer-2 stack-bg-2 border rounded-3xl shadow-sm pointer-events-none"></div>
+                        <div id="stackLayer3" class="stack-layer-3 stack-bg-3 border rounded-3xl shadow-xs pointer-events-none"></div>
+                        <div id="stackLayer2" class="stack-layer-2 stack-bg-2 border rounded-3xl shadow-sm pointer-events-none"></div>
 
                         <div id="flashcardSwipeWrapper"
                              onpointerdown="handleCardPointerDown(event)"
@@ -699,13 +721,22 @@
                     </button>
                 </div>
 
-                <div id="examplesGrammarBox" class="hidden card-bg border rounded-2xl p-4 mb-4 space-y-3">
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-bold uppercase accent-text">Приклади та граматика</span>
-                        <button type="button" onclick="document.getElementById('examplesGrammarBox').classList.add('hidden')" class="text-xs muted-text">Закрити</button>
+                <div id="examplesGrammarBox" class="hidden card-bg border rounded-2xl p-4 sm:p-5 mb-4 space-y-3.5">
+                    <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-line)]">
+                        <div class="flex items-center gap-1.5" id="grammarLangSwitch">
+                            <button type="button" data-glang="de" onclick="setGrammarExplainLang('de')" class="px-2 py-1 rounded-lg text-xs font-bold pill-bg hover:opacity-85 transition" title="Німецькою">🇩🇪</button>
+                            <button type="button" data-glang="en" onclick="setGrammarExplainLang('en')" class="px-2 py-1 rounded-lg text-xs font-bold pill-bg hover:opacity-85 transition" title="Англійською">🇬🇧</button>
+                            <button type="button" data-glang="uk" onclick="setGrammarExplainLang('uk')" class="px-2 py-1 rounded-lg text-xs font-bold accent-badge transition" title="Українською">🇺🇦</button>
+                        </div>
+                        <button type="button" onclick="document.getElementById('examplesGrammarBox').classList.add('hidden')" class="text-xs font-semibold muted-text hover:opacity-80">Закрити</button>
                     </div>
-                    <p id="grammarHintText" class="text-xs leading-relaxed muted-text"></p>
+                    <div id="grammarRichContent" class="space-y-3 text-xs sm:text-sm leading-relaxed">
+                        <p id="grammarHintText" class="text-xs leading-relaxed muted-text"></p>
+                    </div>
                     <div id="exampleSuggestionsList" class="space-y-1.5"></div>
+                    <div id="grammarAiFooter" class="pt-2 border-t border-[var(--border-line)] text-[11px] muted-text text-center">
+                        Це граматика, згенерована штучним інтелектом.
+                    </div>
                 </div>
 
                 <button type="button" onclick="saveNewCard()" class="w-full accent-btn font-extrabold tracking-wide py-3.5 rounded-2xl shadow-md transition active:scale-[0.99]">
@@ -1146,7 +1177,7 @@
                 return clamp(card.srsStep, 0, DUOCARDS_INTERVALS.length - 1);
             }
             if (card.status === "mastered") return 4;
-            if (card.status === "learned") return 2;
+            if (card.status === "learned") return 1;
             return 0;
         }
 
@@ -1161,8 +1192,8 @@
 
             let status = "learn";
             if (remembered) {
-                if (currentStep >= 4) status = "mastered";
-                else if (currentStep >= 2) status = "learned";
+                if (nextStep >= 4) status = "mastered";
+                else if (nextStep >= 1) status = "learned";
             }
 
             return {
@@ -1175,6 +1206,37 @@
                 status
             };
         }
+
+        function computeConsecutiveStreak(activityByDay) {
+            if (!activityByDay || typeof activityByDay !== "object") return 0;
+            let count = 0;
+            const hasActivityOn = (offset) => {
+                const d = activityByDay[getTodayKey(offset)];
+                return Boolean(d && ((d.added || 0) > 0 || (d.reviewed || 0) > 0));
+            };
+            let startOffset = hasActivityOn(0) ? 0 : (hasActivityOn(-1) ? -1 : null);
+            if (startOffset === null) return 0;
+            for (let offset = startOffset; offset >= -365; offset--) {
+                if (hasActivityOn(offset)) count++;
+                else break;
+            }
+            return count;
+        }
+
+        let toastTimer = null;
+        window.showTopToast = function (message) {
+            const banner = document.getElementById('topToastBanner');
+            const textEl = document.getElementById('topToastText');
+            if (!banner || !textEl) return;
+            textEl.innerText = message;
+            banner.classList.remove("opacity-0", "-translate-y-6");
+            banner.classList.add("opacity-100", "translate-y-0");
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                banner.classList.remove("opacity-100", "translate-y-0");
+                banner.classList.add("opacity-0", "-translate-y-6");
+            }, 2000);
+        };
 
         function getTodayKey(offsetDays = 0) {
             const dt = new Date(Date.now() + offsetDays * DAY_MS);
@@ -1441,17 +1503,19 @@
 
                 if (snap.exists()) {
                     const d = snap.data();
+                    const loadedActivity = d.activityByDay && typeof d.activityByDay === "object" ? d.activityByDay : {};
+                    const realStreak = Math.max(d.streak || 0, computeConsecutiveStreak(loadedActivity));
                     userProfile = {
                         nickname: d.nickname || currentUser.email.split("@")[0],
                         xp: d.xp || 0,
-                        streak: d.streak || 0,
+                        streak: realStreak,
                         freezes: d.freezes || 0,
                         friends: Array.isArray(d.friends) ? d.friends : [],
                         theme: d.theme || "sepia",
                         activeDeckId: d.activeDeckId || "de",
                         customDecks: Array.isArray(d.customDecks) ? d.customDecks : [],
                         customSets: Array.isArray(d.customSets) ? d.customSets : [],
-                        activityByDay: d.activityByDay && typeof d.activityByDay === "object" ? d.activityByDay : {},
+                        activityByDay: loadedActivity,
                         onboardingCompleted: d.onboardingCompleted === true
                     };
                 } else {
@@ -1482,7 +1546,13 @@
 
             try {
                 const cardsSnap = await getDocs(collection(db, "users", uid, "cards"));
-                allCards = cardsSnap.docs.map(item => ({ id: item.id, ...item.data() }));
+                allCards = cardsSnap.docs.map(item => {
+                    const data = { id: item.id, ...item.data() };
+                    const step = getCardStageIndex(data);
+                    if (step >= 4 && data.status !== "mastered") data.status = "mastered";
+                    else if (step >= 1 && step < 4 && data.status === "learn") data.status = "learned";
+                    return data;
+                });
                 allCards.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
             } catch {
                 allCards = [];
@@ -1505,7 +1575,10 @@
 
             if (xpGain > 0) {
                 userProfile.xp += xpGain;
-                if (userProfile.streak === 0) userProfile.streak = 1;
+            }
+            const calcStreak = computeConsecutiveStreak(userProfile.activityByDay);
+            if (calcStreak > 0) {
+                userProfile.streak = calcStreak;
             }
 
             renderProfile();
@@ -1918,12 +1991,52 @@
             renderCards();
         };
 
+        function updateStackVisuals(progress = 0, promoting = false) {
+            const l2 = document.getElementById('stackLayer2');
+            const l3 = document.getElementById('stackLayer3');
+            const remaining = flashcardQueue.length - flashcardIndex;
+
+            if (l2) {
+                l2.style.display = remaining > 1 ? "block" : "none";
+                l2.classList.toggle("is-promoting", promoting);
+                if (!promoting) {
+                    const p = clamp(progress, 0, 1);
+                    const y2 = 10 * (1 - p);
+                    const s2 = 0.96 + 0.04 * p;
+                    const o2 = 0.94 + 0.06 * p;
+                    l2.style.transform = `translateY(${y2.toFixed(1)}px) scale(${s2.toFixed(3)})`;
+                    l2.style.opacity = o2.toFixed(2);
+                } else {
+                    l2.style.transform = "";
+                    l2.style.opacity = "";
+                }
+            }
+
+            if (l3) {
+                l3.style.display = remaining > 2 ? "block" : "none";
+                l3.classList.toggle("is-promoting", promoting);
+                if (!promoting) {
+                    const p = clamp(progress, 0, 1);
+                    const y3 = 20 - 10 * p;
+                    const s3 = 0.92 + 0.04 * p;
+                    const o3 = 0.85 + 0.09 * p;
+                    l3.style.transform = `translateY(${y3.toFixed(1)}px) scale(${s3.toFixed(3)})`;
+                    l3.style.opacity = o3.toFixed(2);
+                } else {
+                    l3.style.transform = "";
+                    l3.style.opacity = "";
+                }
+            }
+        }
+
         function renderFlashcardView(animateIn = false) {
             const card = flashcardQueue[flashcardIndex];
             if (!card) {
                 closeFlashcardsScreen();
                 return;
             }
+
+            updateStackVisuals(0, false);
 
             const wrap = document.getElementById('flashcardSwipeWrapper');
             if (wrap) {
@@ -1995,10 +2108,10 @@
         };
 
         window.flipFlashcard = function () {
-            if (isAnimatingSwipe) return;
-            isFlashcardFlipped = !isFlashcardFlipped;
+            if (isAnimatingSwipe || isFlashcardFlipped) return;
+            isFlashcardFlipped = true;
             const inner = document.getElementById('flashcard3DInner');
-            if (inner) inner.classList.toggle("is-flipped", isFlashcardFlipped);
+            if (inner) inner.classList.add("is-flipped");
         };
 
         window.toggleFlashcardExample = function () {
@@ -2026,9 +2139,15 @@
             const dx = e.clientX - pointerStartX;
             if (Math.abs(dx) > 8) pointerDragged = true;
             const wrap = document.getElementById('flashcardSwipeWrapper');
-            if (wrap) {
-                wrap.style.transform = `translate3d(${clamp(dx * 0.72, -160, 160)}px, 0, 0) rotate(${clamp(dx * 0.045, -11, 11)}deg)`;
+            if (!wrap) return;
+
+            if (!isFlashcardFlipped) {
+                wrap.style.transform = `translate3d(${clamp(dx * 0.22, -36, 36)}px, 0, 0) rotate(${clamp(dx * 0.015, -3, 3)}deg)`;
+                return;
             }
+
+            wrap.style.transform = `translate3d(${clamp(dx * 0.85, -220, 220)}px, 0, 0) rotate(${clamp(dx * 0.05, -13, 13)}deg)`;
+            updateStackVisuals(Math.abs(dx) / 140, false);
         };
 
         window.handleCardPointerUp = function (e) {
@@ -2039,12 +2158,21 @@
             const wrap = document.getElementById('flashcardSwipeWrapper');
             if (wrap) wrap.classList.remove("is-dragging");
 
-            if (!isAnimatingSwipe && dx > 75) {
+            if (!isFlashcardFlipped) {
+                if (wrap) wrap.style.transform = "";
+                if (Math.abs(dx) > 45) {
+                    showTopToast("Спочатку натисніть на картку, щоб перевернути її");
+                }
+                return;
+            }
+
+            if (!isAnimatingSwipe && dx > 68) {
                 triggerSwipeCard(true, "right");
-            } else if (!isAnimatingSwipe && dx < -75) {
+            } else if (!isAnimatingSwipe && dx < -68) {
                 triggerSwipeCard(false, "left");
-            } else if (wrap) {
-                wrap.style.transform = "";
+            } else {
+                if (wrap) wrap.style.transform = "";
+                updateStackVisuals(0, false);
             }
         };
 
@@ -2056,6 +2184,7 @@
                 wrap.classList.remove("is-dragging");
                 wrap.style.transform = "";
             }
+            updateStackVisuals(0, false);
         };
 
         function triggerSwipeCard(remembered, direction) {
@@ -2068,8 +2197,9 @@
                 wrap.style.transform = "";
                 wrap.classList.add(direction === "right" ? "swipe-out-right" : "swipe-out-left");
             }
+            updateStackVisuals(1, true);
 
-            setTimeout(async () => {
+            setTimeout(() => {
                 const card = flashcardQueue[flashcardIndex];
                 if (card) {
                     const now = Date.now();
@@ -2082,26 +2212,25 @@
                     card.nextReviewAt = res.nextReviewAt;
                     card.status = res.status;
 
+                    if (!remembered) {
+                        flashcardQueue.push(card);
+                    }
+
                     if (currentUser) {
-                        await updateDoc(doc(db, "users", currentUser.uid, "cards", card.id), {
+                        updateDoc(doc(db, "users", currentUser.uid, "cards", card.id), {
                             srsStep: res.srsStep,
                             reps: res.reps,
                             lapses: res.lapses,
                             lastReviewAt: res.lastReviewAt,
                             nextReviewAt: res.nextReviewAt,
                             status: res.status
-                        });
-                    }
-
-                    if (!remembered) {
-                        flashcardQueue.push(card);
+                        }).catch(() => {});
                     }
 
                     renderCards();
-                    await recordActivity("reviewed", remembered ? 10 : 2);
+                    recordActivity("reviewed", remembered ? 10 : 2).catch(() => {});
                 }
 
-                // Автоматично чергуємо сторону показу (іноземна <-> українська)
                 showTranslationFirst = !showTranslationFirst;
                 isFlashcardFlipped = false;
                 showFlashcardExample = false;
@@ -2109,7 +2238,7 @@
                 flashcardIndex++;
                 isAnimatingSwipe = false;
                 renderFlashcardView(true);
-            }, 310);
+            }, 175);
         }
 
         // --- ЕКРАН ДОДАВАННЯ КАРТКИ ---
@@ -2278,11 +2407,39 @@
             updateGeminiKeyStatusUI();
         };
 
+        let grammarExplainLang = "uk";
+        let lastGeminiError = "";
+
+        function updateGrammarLangButtons() {
+            const wrap = document.getElementById('grammarLangSwitch');
+            if (!wrap) return;
+            wrap.querySelectorAll('button[data-glang]').forEach(btn => {
+                const active = btn.getAttribute('data-glang') === grammarExplainLang;
+                btn.className = active
+                    ? "px-2 py-1 rounded-lg text-xs font-bold accent-badge transition"
+                    : "px-2 py-1 rounded-lg text-xs font-bold pill-bg hover:opacity-85 transition";
+            });
+        }
+
+        window.setGrammarExplainLang = async function (langCode) {
+            grammarExplainLang = langCode;
+            updateGrammarLangButtons();
+            if (!document.getElementById('examplesGrammarBox').classList.contains("hidden")) {
+                await populateExamplesAndGrammar();
+            }
+        };
+
         async function callGeminiJSON(promptText) {
             const apiKey = getGeminiApiKey();
-            if (!apiKey) return null;
+            lastGeminiError = "";
+            if (!apiKey) {
+                lastGeminiError = "Ключ Gemini API не задано.";
+                return null;
+            }
 
-            const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+            const models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"];
+            let lastErrMsg = "";
+
             for (const model of models) {
                 try {
                     const res = await fetch(
@@ -2299,15 +2456,115 @@
                             })
                         }
                     );
-                    if (!res.ok) continue;
-                    const data = await res.json();
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        lastErrMsg = data?.error?.message || `HTTP ${res.status}`;
+                        continue;
+                    }
                     const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-                    if (!rawText) continue;
+                    if (!rawText) {
+                        lastErrMsg = "Порожня відповідь від Gemini.";
+                        continue;
+                    }
                     const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
                     return JSON.parse(cleaned);
-                } catch {}
+                } catch (e) {
+                    lastErrMsg = e?.message || "Помилка мережі або парсингу JSON";
+                }
             }
+
+            lastGeminiError = lastErrMsg || "Не вдалося отримати відповідь від Gemini API.";
             return null;
+        }
+
+        function renderDuoCardsGrammarLayout(data, fallbackWord, fallbackUk, deckCode) {
+            const richEl = document.getElementById('grammarRichContent');
+            const listEl = document.getElementById('exampleSuggestionsList');
+            const headWord = (data.headword || data.word || fallbackWord || "").trim();
+            const meaningText = (data.meaning || "").trim();
+            const grammarPoints = Array.isArray(data.grammarPoints) ? data.grammarPoints.filter(Boolean) : [];
+            const synonyms = Array.isArray(data.synonyms) ? data.synonyms.filter(Boolean) : [];
+            const usageNote = (data.usage || "").trim();
+            const examples = Array.isArray(data.examples) ? data.examples.filter(Boolean).slice(0, 3) : [];
+
+            const labels = grammarExplainLang === "de"
+                ? { synTitle: "Synonyme", usageTitle: "Verwendung", exTitle: "Beispiele", insertBtn: "Einfügen" }
+                : grammarExplainLang === "en"
+                    ? { synTitle: "Near-synonyms", usageTitle: "Usage", exTitle: "Examples", insertBtn: "Insert" }
+                    : { synTitle: "Синоніми", usageTitle: "Використання", exTitle: "Приклади використання", insertBtn: "Вставити" };
+
+            let html = "";
+            if (headWord) {
+                html += `<div class="flex items-center gap-2 font-black text-sm sm:text-base">
+                    <span>${escapeHtml(headWord)}</span>
+                    <button type="button" onclick="speakText('${escapeAttr(headWord)}', '${escapeAttr(getActiveDeck().speech || 'de-DE')}')" class="w-6 h-6 rounded-full pill-bg inline-flex items-center justify-center text-[11px] accent-text hover:opacity-80" title="Озвучити">
+                        <i class="fa-solid fa-volume-high"></i>
+                    </button>
+                </div>`;
+            }
+
+            if (meaningText) {
+                html += `<p class="text-xs sm:text-[13px] leading-relaxed">${escapeHtml(meaningText)}</p>`;
+            }
+
+            if (grammarPoints.length) {
+                html += `<ul class="list-disc pl-5 space-y-1 text-xs sm:text-[13px]">` +
+                    grammarPoints.map(pt => `<li>${escapeHtml(pt)}</li>`).join("") +
+                    `</ul>`;
+            }
+
+            if (synonyms.length) {
+                html += `<div class="pt-1">
+                    <div class="font-bold text-xs sm:text-[13px] mb-1">${escapeHtml(labels.synTitle)}:</div>
+                    <ul class="list-disc pl-5 space-y-1 text-xs sm:text-[13px]">` +
+                    synonyms.map(s => {
+                        if (typeof s === "object" && s !== null) {
+                            const w = s.word ? `<strong>${escapeHtml(s.word)}</strong>` : "";
+                            const desc = s.note ? ` ${escapeHtml(s.note)}` : "";
+                            return `<li>${w}${desc}</li>`;
+                        }
+                        return `<li>${escapeHtml(String(s))}</li>`;
+                    }).join("") +
+                    `</ul>
+                </div>`;
+            }
+
+            if (usageNote) {
+                html += `<div class="pt-1 text-xs sm:text-[13px]">
+                    <span class="font-bold">${escapeHtml(labels.usageTitle)}:</span>
+                    <span>${escapeHtml(usageNote)}</span>
+                </div>`;
+            }
+
+            if (!html) {
+                html = `<p id="grammarHintText" class="text-xs leading-relaxed muted-text">«${escapeHtml(fallbackWord || fallbackUk)}»</p>`;
+            }
+
+            richEl.innerHTML = html;
+
+            if (examples.length) {
+                const exHeader = `<div class="font-bold text-xs sm:text-[13px] mb-1.5">${escapeHtml(labels.exTitle)}:</div>`;
+                listEl.innerHTML = exHeader + examples.map(ex => {
+                    const sentence = typeof ex === "object" && ex !== null ? (ex.text || ex.sentence || "") : String(ex);
+                    const trLine = typeof ex === "object" && ex !== null && ex.translation ? `<div class="text-[11px] muted-text mt-0.5">${escapeHtml(ex.translation)}</div>` : "";
+                    return `
+                        <div class="w-full px-3 py-2 rounded-xl pill-bg text-xs flex items-center justify-between gap-2">
+                            <div class="flex items-start gap-2 min-w-0">
+                                <button type="button" onclick="speakText('${escapeAttr(sentence)}', '${escapeAttr(getActiveDeck().speech || 'de-DE')}')" class="w-6 h-6 rounded-full card-bg border inline-flex items-center justify-center shrink-0 mt-0.5 accent-text hover:opacity-80" title="Озвучити приклад">
+                                    <i class="fa-solid fa-volume-high text-[10px]"></i>
+                                </button>
+                                <div class="min-w-0">
+                                    <button type="button" onclick="applyExampleToInput('${escapeAttr(sentence)}')" class="text-left font-medium hover:underline break-words">${escapeHtml(sentence)}</button>
+                                    ${trLine}
+                                </div>
+                            </div>
+                            <button type="button" onclick="applyExampleToInput('${escapeAttr(sentence)}')" class="text-[10px] font-bold accent-text shrink-0 px-2 py-1 rounded-lg card-bg border hover:opacity-85">${escapeHtml(labels.insertBtn)}</button>
+                        </div>
+                    `;
+                }).join("");
+            } else {
+                listEl.innerHTML = "";
+            }
         }
 
         async function translateViaEndpoints(text, sourceLang, targetLang) {
@@ -2371,46 +2628,62 @@
             const word = document.getElementById('cardWordInput').value.trim();
             const tr = document.getElementById('cardTranslationInput').value.trim();
             const deck = getActiveDeck();
-            const hintEl = document.getElementById('grammarHintText');
+            const richEl = document.getElementById('grammarRichContent');
             const listEl = document.getElementById('exampleSuggestionsList');
 
+            updateGrammarLangButtons();
             const targetWord = word || tr || "das Wort";
-            hintEl.innerText = getGeminiApiKey()
-                ? "Gemini аналізує слово, граматику та приклади..."
-                : "Аналізую слово та підбираю пояснення і приклади...";
+            richEl.innerHTML = `<p id="grammarHintText" class="text-xs leading-relaxed muted-text">${
+                getGeminiApiKey()
+                    ? "Gemini аналізує слово, граматику, синоніми та приклади..."
+                    : "Аналізую слово та підбираю пояснення і приклади..."
+            }</p>`;
             listEl.innerHTML = "";
 
-            // Якщо є Gemini API ключ — генеруємо живий розбір і 3 природні приклади
+            const explainLangMap = {
+                de: "німецькою мовою (Deutsch)",
+                en: "англійською мовою (English)",
+                uk: "українською мовою"
+            };
+            const explainLangText = explainLangMap[grammarExplainLang] || "українською мовою";
+
+            // Якщо є Gemini API ключ — генеруємо структурований розбір у стилі DuoCards
             if (getGeminiApiKey() && (word || tr)) {
-                const aiPrompt = `Ти мовний репетитор для україномовного учня.
-Мова вивчення: ${deck.label} (код: ${deck.code}).
+                const aiPrompt = `Ти мовний репетитор у стилі словника DuoCards.
+Мова вивчення картки: ${deck.label} (код: ${deck.code}).
+Мова пояснень і заголовків у відповіді: ${explainLangText}.
 Вхідні дані: слово іноземною = "${word}", переклад українською = "${tr}".
+
 Поверни ТІЛЬКИ валідний JSON без markdown такого формату:
 {
-  "word": "точна базова форма слова або фрази мовою ${deck.label} (для німецьких іменників обов'язково з артиклем der/die/das)",
+  "word": "точна базова форма слова/фрази мовою ${deck.label} (для німецьких іменників — з артиклем der/die/das)",
   "translation": "точний переклад українською (1-3 основні значення через кому)",
-  "grammar": "стисле, зрозуміле пояснення українською (2-3 речення): частина мови, рід/артикль або керування дієслова, особливості вживання",
+  "headword": "заголовок картки розбору, наприклад: Слово \"der Hund\" або \"Hund\"",
+  "meaning": "коротке тлумачення значення і частини мови ${explainLangText} (1-2 речення)",
+  "grammarPoints": [
+    "Граматичний пункт 1 ${explainLangText} (наприклад: Рід та артикль: чоловічий рід — der Hund / Однина: der Hund / Множина: die Hunde або форма дієслова/прислівника)",
+    "Граматичний пункт 2 ${explainLangText} (особливості вживання, відмінки, ступені порівняння тощо)"
+  ],
+  "synonyms": [
+    { "word": "синонім 1 мовою ${deck.label}", "note": "коротке пояснення відтінку ${explainLangText}" },
+    { "word": "синонім 2 мовою ${deck.label}", "note": "коротке пояснення відтінку ${explainLangText}" }
+  ],
+  "usage": "1 речення про контексти використання ${explainLangText}",
   "examples": [
-    "Природне речення 1 мовою ${deck.label} з цим словом",
-    "Природне речення 2 мовою ${deck.label} з цим словом",
-    "Природне речення 3 мовою ${deck.label} з цим словом"
+    { "text": "Природне речення 1 мовою ${deck.label}", "translation": "переклад речення 1 українською" },
+    { "text": "Природне речення 2 мовою ${deck.label}", "translation": "переклад речення 2 українською" },
+    { "text": "Природне речення 3 мовою ${deck.label}", "translation": "переклад речення 3 українською" }
   ]
 }`;
                 const aiData = await callGeminiJSON(aiPrompt);
-                if (aiData && aiData.grammar && Array.isArray(aiData.examples) && aiData.examples.length) {
+                if (aiData && (aiData.meaning || (Array.isArray(aiData.examples) && aiData.examples.length))) {
                     if (!word && aiData.word) {
                         document.getElementById('cardWordInput').value = aiData.word;
                     }
                     if (!tr && aiData.translation) {
                         document.getElementById('cardTranslationInput').value = aiData.translation;
                     }
-                    hintEl.innerText = aiData.grammar;
-                    listEl.innerHTML = aiData.examples.slice(0, 3).map(ex => `
-                        <button type="button" onclick="applyExampleToInput('${escapeAttr(ex)}')" class="w-full text-left px-3 py-2 rounded-xl pill-bg text-xs hover:opacity-85 transition flex items-center justify-between gap-2">
-                            <span>${escapeHtml(ex)}</span>
-                            <span class="text-[10px] font-bold accent-text shrink-0">Вставити</span>
-                        </button>
-                    `).join("");
+                    renderDuoCardsGrammarLayout(aiData, aiData.word || word || targetWord, aiData.translation || tr, deck.code);
                     return;
                 }
             }
@@ -2568,7 +2841,14 @@
             cardsCollapsed = false;
             document.getElementById('cardsList').classList.remove("hidden");
             renderCards();
-            closeAddCardScreen();
+
+            document.getElementById('cardWordInput').value = "";
+            document.getElementById('cardTranslationInput').value = "";
+            document.getElementById('cardExampleInput').value = "";
+            document.getElementById('examplesGrammarBox').classList.add("hidden");
+            document.getElementById('cardWordInput').focus();
+            showTopToast(`Картку «${word}» додано`);
+
             await recordActivity("added", 0);
         };
 
