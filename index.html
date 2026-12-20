@@ -2811,13 +2811,17 @@
         updateGeminiKeyStatusUI();
 
         window.saveNewCard = async function () {
-            if (!currentUser) return;
+            const activeUser = currentUser || auth.currentUser;
+            if (!activeUser) {
+                alert("Сесія не активна. Увійдіть в акаунт ще раз.");
+                return;
+            }
             const word = document.getElementById('cardWordInput').value.trim();
             const translation = document.getElementById('cardTranslationInput').value.trim();
             const example = document.getElementById('cardExampleInput').value.trim();
             const saveToMain = document.getElementById('saveToMainDeckCheck')?.checked ?? true;
 
-            if (!word || !translation) return alert("Заповніть обидва поля: українське слово та переклад.");
+            if (!word || !translation) return alert("Заповніть обидва поля: слово та переклад.");
 
             const deck = getActiveDeck();
             const now = Date.now();
@@ -2837,20 +2841,29 @@
                 createdAt: now
             };
 
-            const docRef = await addDoc(collection(db, "users", currentUser.uid, "cards"), cardObj);
-            allCards.unshift({ id: docRef.id, ...cardObj });
-            cardsCollapsed = false;
-            document.getElementById('cardsList').classList.remove("hidden");
-            renderCards();
+            try {
+                const docRef = await addDoc(collection(db, "users", activeUser.uid, "cards"), cardObj);
+                allCards.unshift({ id: docRef.id, ...cardObj });
+                cardsCollapsed = false;
+                document.getElementById('cardsList').classList.remove("hidden");
+                renderCards();
 
-            document.getElementById('cardWordInput').value = "";
-            document.getElementById('cardTranslationInput').value = "";
-            document.getElementById('cardExampleInput').value = "";
-            document.getElementById('examplesGrammarBox').classList.add("hidden");
-            document.getElementById('cardWordInput').focus();
-            showTopToast(`Картку «${word}» додано`);
+                document.getElementById('cardWordInput').value = "";
+                document.getElementById('cardTranslationInput').value = "";
+                document.getElementById('cardExampleInput').value = "";
+                document.getElementById('examplesGrammarBox').classList.add("hidden");
+                document.getElementById('cardWordInput').focus();
+                showTopToast(`Картку «${word}» додано`);
 
-            await recordActivity("added", 0);
+                try {
+                    await recordActivity("added", 0);
+                } catch (actErr) {
+                    console.error("recordActivity error:", actErr);
+                }
+            } catch (err) {
+                console.error("saveNewCard error:", err);
+                alert("Не вдалося зберегти картку: " + (err?.message || err));
+            }
         };
 
         // 6. ПІДТВЕРДЖЕННЯ ПЕРЕД ВИДАЛЕННЯМ КАРТКИ
